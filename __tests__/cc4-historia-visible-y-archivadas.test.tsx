@@ -254,7 +254,9 @@ describe.each(CASOS)("A · $nombre · «Eliminar» de una archivada", (c) => {
   })
   it("🔴 si hay trabajo en curso lo dice tal cual; si falla, «No se pudo eliminar ahora…»; en los dos casos el Centro no se relee", async () => {
     vi.useFakeTimers()
-    for (const [resp, texto] of [[{ status: 409, cuerpo: { ok: false, error: "trabajo_en_curso" } }, TEXTO_TRABAJO_EN_CURSO], [{ status: 502, cuerpo: { ok: false, error: "base_no_responde" } }, NO_SE_PUDO_ELIMINAR]] as const) {
+    for (const [resp, texto] of [[{ status: 409, cuerpo: { ok: false, error: "trabajo_en_curso" } }, TEXTO_TRABAJO_EN_CURSO], [{ status: 502, cuerpo: { ok: false, error: "base_no_responde" } }, NO_SE_PUDO_ELIMINAR],
+      // 🟡 CC6 e5 · un 200 con `ok:false` NO es «eliminada»: se avisa y la archivada sigue ahí
+      [{ status: 200, cuerpo: { ok: false, error: "sin_campana" } }, NO_SE_PUDO_ELIMINAR]] as const) {
       red(resp)
       const onCambio = vi.fn()
       const { container, unmount } = render(createElement(CampanasArchivadas, { archivadas: [ARCH], onCambio }))
@@ -263,6 +265,7 @@ describe.each(CASOS)("A · $nombre · «Eliminar» de una archivada", (c) => {
       await act(async () => { fireEvent.click(boton(container)!) })
       expect(container.querySelector("[data-nota-de-la-archivada]")?.textContent).toBe(texto)
       expect(onCambio).not.toHaveBeenCalled()
+      expect(lugar(container)).not.toBeNull()
       unmount()
     }
   })
@@ -277,6 +280,15 @@ describe.each(CASOS)("A · $nombre · «Eliminar» de una archivada", (c) => {
     await vi.waitFor(() => expect(v.container.querySelector("[data-n]")?.getAttribute("data-n")).toBe("1"))
     expect(pedidos.map((p) => p.url)).toEqual([`/api/campanas-archivadas?cliente=${encodeURIComponent(c.id)}`])
     cleanup(); pedidos.length = 0
+    // 🟡 CC6 e10 · una respuesta con error (o sin `ok:true`) no pinta nada, aunque traiga una lista
+    for (const resp of [{ status: 500, cuerpo: { ok: true, archivadas: [ARCH] } }, { status: 200, cuerpo: { ok: false, archivadas: [ARCH] } }]) {
+      red(resp)
+      const e = render(createElement(Ver, { inicial: null }))
+      await act(async () => { await new Promise((h) => setTimeout(h, 20)) })
+      expect(e.container.querySelector("[data-n]")?.getAttribute("data-n")).toBe("nada")
+      cleanup()
+    }
+    pedidos.length = 0
     const w = render(createElement(Ver, { inicial: [] }))
     expect(w.container.querySelector("[data-n]")?.getAttribute("data-n")).toBe("0")
     expect(pedidos).toEqual([])
@@ -305,6 +317,39 @@ describe("A · en el Centro: debajo de los 3 lugares", () => {
       const sin = render(createElement(PanelAplicaciones, { onCerrar: () => {}, datosIniciales: piz(c.id, c.nombre), flujoInicial: { campana_id: "c-viva", flujo: VERDE, campanas: [{ campana_id: "c-viva", nombre: "Viva", flujo: VERDE }] } }))
       expect(sin.container.querySelector("[data-campanas-archivadas]")).toBeNull()
       expect((fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.some((x) => String(x[0]).includes("campanas-archivadas"))).toBe(false)
+    })
+  }
+})
+
+// 🟡 CC6 e12 · en el Centro de verdad (sin lecturas previas): eliminar una archivada relee y deja de verse
+describe("A · en el Centro: después de «Eliminar»", () => {
+  const HOY = "2026-11-28"
+  for (const c of CASOS) {
+    it(`🔴 ${c.nombre}: tras el 2.º clic el Centro vuelve a leer las archivadas y la eliminada ya no está`, async () => {
+      const ARCH: CampanaArchivada = { campana_id: "c-arch", nombre: "Campaña del 18 nov", archivada_en: "2026-11-26T18:02:38Z" }
+      let eliminada = false
+      const pedidos: string[] = []
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+        const u = String(url); pedidos.push(u)
+        if (u.startsWith("/api/campana-archivo")) { eliminada = JSON.parse(String(init?.body)).campana_id === ARCH.campana_id; return new Response(JSON.stringify({ ok: true }), { status: 200 }) }
+        if (u.startsWith("/api/campanas-archivadas")) return new Response(JSON.stringify({ ok: true, archivadas: eliminada ? [] : [ARCH] }), { status: 200 })
+        if (u.startsWith("/api/flujo")) return new Response(JSON.stringify({ ok: true, campana_id: "c-viva", flujo: flujoDeCampana({ estado: "activa" }), campanas: [{ campana_id: "c-viva", nombre: "Viva", flujo: flujoDeCampana({ estado: "activa" }) }] }), { status: 200 })
+        return new Response(JSON.stringify({ ok: false }), { status: 500 })
+      }))
+      const piz = {
+        clientes: [{ id: c.id, nombre: c.nombre, con_campana: true }], cliente: { id: c.id, nombre: c.nombre },
+        campana: { id: "c-viva", estado: "activa", desde: "2026-11-09", hasta: "2027-02-06", version_calendario: null, version_estrategia: 1 },
+        fases: [], fase_activa: faseActiva([], null, HOY), gran_idea: { texto: null, nota: "" }, esperas: [], filas: [], semanas: [], totales: {}, manual_aprobado: true, hoy: HOY, leido_en: "x",
+      } as unknown as Pizarron
+      const { container } = render(createElement(PanelAplicaciones, { onCerrar: () => {}, datosIniciales: piz, flujoInicial: null }))
+      await vi.waitFor(() => expect(container.querySelector("[data-campana-archivada=c-arch]")).not.toBeNull())
+      const antes = pedidos.filter((u) => u.startsWith("/api/campanas-archivadas")).length
+      fireEvent.focus(container.querySelector("[data-campana-archivada=c-arch]")!)
+      await act(async () => { fireEvent.click(container.querySelector("[data-campanas-archivadas] [data-eliminar-campana]")!) })
+      await act(async () => { fireEvent.click(container.querySelector("[data-campanas-archivadas] [data-eliminar-campana]")!) })
+      await vi.waitFor(() => expect(container.querySelector("[data-campanas-archivadas]")).toBeNull())
+      expect(pedidos.filter((u) => u.startsWith("/api/campanas-archivadas")).length).toBe(antes + 1)
+      expect(pedidos.filter((u) => u.startsWith("/api/campana-archivo"))).toHaveLength(1)
     })
   }
 })
