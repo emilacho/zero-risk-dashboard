@@ -216,14 +216,33 @@ describe("4 · la pantalla Propuestas (boceto aprobado + borrador en video + cos
     const h = dibujar()
     expect(h).toContain("Notas de la mesa (1)"); expect(h).not.toContain("No salió")
   })
-  it("una sola propuesta ya viene marcada", () => {
+  // 29-nov (Emilio por Lenovo): antes «una sola propuesta ya viene marcada»; ahora NADA viene elegido hasta el clic de Emilio
+  it("una sola propuesta NO viene elegida: «Elegir esta», sin «✓ Elegida», y «Aprobar» apagado", () => {
     const d = decision({}, { lista: [fila().propuestas.lista[1]] })
     const h = dibujar({}, d)
-    expect(h).toContain("data-marca-elegida"); expect(h).not.toMatch(/data-verbo="aprobar"[^>]*disabled=""/)
+    expect(h).not.toContain("data-marca-elegida"); expect(h).not.toContain("data-elegida")
+    expect(h).toContain(`data-elegir="${fila().propuestas.lista[1].id}"`)
+    expect(h).toMatch(/data-verbo="aprobar"[^>]*disabled=""/); expect(h).toContain("Elige una propuesta para aprobarla.")
   })
 })
 
 describe("5 · elegir y contestar (con un doble de la plataforma)", () => {
+  it("29-nov · con UNA sola propuesta: solo el clic de Emilio la elige; recién ahí «Aprobar» se enciende y manda esa", async () => {
+    const f = vi.fn<(u: string, i?: RequestInit) => Promise<Response>>(() => respuesta(200, { ok: true, accion: "propuestas-aprobar" }))
+    const unica = fila().propuestas.lista[1]
+    const v = render(createElement(PanelPropuestas, { decision: decision({}, { lista: [unica] }), onCerrar: () => undefined, fetchImpl: f as never }))
+    const aprobar = () => v.container.querySelector('[data-verbo="aprobar"]') as HTMLButtonElement
+    expect(v.container.querySelector("[data-elegida]")).toBeNull()
+    expect(aprobar().disabled).toBe(true)
+    fireEvent.click(aprobar()); expect(f).not.toHaveBeenCalled()
+    fireEvent.click(v.container.querySelector(`[data-elegir="${unica.id}"]`)!)
+    expect(v.container.querySelector(`[data-propuesta="${unica.id}"][data-elegida]`)).not.toBeNull()
+    expect(v.container.querySelector("[data-marca-elegida]")?.textContent).toBe("✓ Elegida")
+    expect(aprobar().disabled).toBe(false)
+    fireEvent.click(aprobar())
+    await waitFor(() => expect(v.container.querySelector('[data-contestada="aprobada"]')).not.toBeNull())
+    expect(JSON.parse(String(f.mock.calls[0][1]!.body))).toEqual({ encargo_id: ENCARGO, ronda: 1, propuesta_id: unica.id })
+  })
   it("elegir la propuesta 2 y aprobar manda `propuesta_id: P2` de la ronda que se ve, y dice qué pasa ahora", async () => {
     const f = vi.fn<(u: string, i?: RequestInit) => Promise<Response>>(() => respuesta(200, { ok: true, accion: "propuestas-aprobar" }))
     const cerrar = vi.fn()
