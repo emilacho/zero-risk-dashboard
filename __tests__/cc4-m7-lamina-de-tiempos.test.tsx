@@ -57,6 +57,13 @@ describe("M7 · la tira de tiempos: la pieza entera antes de pagar el video", ()
     expect(cuantos()).toBe("1–4 de 6")
     expect(c.querySelector("[data-marca-elegida]")).toBeNull()
   })
+  it("🟡 d7 de CC5 · con menos cuadros que los que caben a lo ancho, tocar el último plano no corre el visor a negativo: se siguen viendo todos", () => {
+    const c = abrir(decision(video(6.35, [pl(1, 0, 4, [IMG("1")]), pl(2, 4, 8, [IMG("2")]), pl(3, 8, 12, [IMG("3")])]), "Taller El Pistón"))
+    const visibles = () => [...c.querySelectorAll("[data-guion-grafico] [data-plano]")].map((x) => x.getAttribute("data-plano"))
+    expect(visibles()).toEqual(["1", "2", "3"])
+    fireEvent.click(tira(c)!.querySelector('[data-tramo="3"] button')!)
+    expect(visibles()).toEqual(["1", "2", "3"])
+  })
   it("sin tiempos no se dibuja (no se inventan); con algún plano sin tiempos, solo van los que los traen", () => {
     expect(tira(abrir(decision(video(null, [pl(1, null, null, [IMG("1")]), pl(2, null, null, [])]), "Panadería La Espiga")))).toBeNull()
     cleanup()
@@ -76,6 +83,11 @@ describe("M7 · el costo final cotizado", () => {
   it("con cifra: «Final ≈ US$ 6,35 cotizado gratis»", () => {
     const c = abrir(decision(video(6.35), "Taller El Pistón"))
     expect(c.querySelector("[data-costo-final]")?.textContent).toBe("Final ≈ US$ 6,35 cotizado gratis")
+  })
+  it("🟡 d10 de CC5 · una cotización de US$ 0 es una cifra: «Final ≈ US$ 0,00 cotizado gratis», no el «sin dato»", () => {
+    const f = abrir(decision(video(0), "Taller El Pistón")).querySelector("[data-costo-final]") as HTMLElement
+    expect(f.querySelector("[data-sin-dato]")).toBeNull()
+    expect(f.textContent).toMatch(/^Final ≈ US\$ 0([,.]00)? cotizado gratis$/)
   })
   it("sin cifra: el «sin dato» de siempre, sin «≈» ni «cotizado»", () => {
     const c = abrir(decision(video(null), "Panadería La Espiga"))
