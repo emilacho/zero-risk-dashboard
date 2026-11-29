@@ -249,7 +249,7 @@ export function LaminaDeTiempos({ planos, segundos, alVer }: { planos: PlanoDePr
               className="group relative flex h-16 w-full items-end overflow-hidden rounded-control border border-linea bg-carbon text-left hover:border-linea-oro focus-visible:outline focus-visible:outline-1 focus-visible:outline-oro">
               {/* eslint-disable-next-line @next/next/no-img-element -- cuadro del almacén de la plataforma, ya en tamaño de borrador */}
               {p.imagenes[0] && <img src={p.imagenes[0]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-60 group-hover:opacity-80" />}
-              <span className="relative w-full whitespace-nowrap bg-gradient-to-t from-black/80 to-transparent px-1 pb-0.5 pt-3 text-rotulo leading-tight text-hueso">
+              <span className="relative w-full whitespace-nowrap bg-gradient-to-t from-carbon/90 to-transparent px-1 pb-0.5 pt-3 text-rotulo leading-tight text-hueso">
                 <span className="text-oro">{p.n}</span> <span className="[font-variant-numeric:tabular-nums]">{tramo(p)}</span>
               </span>
             </button>
