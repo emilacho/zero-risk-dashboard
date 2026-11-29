@@ -171,7 +171,8 @@ function Tarjeta({ x, k, total, elegida, alElegir, apagada, imagen = false, clas
         : <Guion x={x} imagen={imagen} clase={clase} />}
       <p data-costo className="flex flex-wrap items-center gap-x-2 gap-y-1 text-dato text-gris">
         <span>Borrador <span className="text-hueso [font-variant-numeric:tabular-nums]">{dolares(x.costo.borrador_usd) ?? <SinDato />}</span></span><span aria-hidden>·</span>
-        <span>Final <span className="text-hueso [font-variant-numeric:tabular-nums]">{dolares(x.costo.final_usd) ?? <SinDato />}</span></span>
+        {/* M7 · el final es una COTIZACIÓN (gratis, del proveedor, plano por plano): va con «≈» y dice que es cotizado */}
+        <span data-costo-final>Final {x.costo.final_usd != null ? <><span className="text-hueso [font-variant-numeric:tabular-nums]">≈ {dolares(x.costo.final_usd)}</span> <span className="text-gris">cotizado gratis</span></> : <span className="text-hueso"><SinDato /></span>}</span>
         {!imagen && <span aria-hidden>·</span>}
         {!imagen && (x.video_url
           ? <button type="button" data-boton-video aria-pressed={verVideo} onClick={() => setVerVideo((v) => !v)} className="-my-3 min-h-11 rounded-control text-dato text-oro hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-linea-oro">{verVideo ? "‹ Volver al guion" : "Ver el video ›"}</button>
@@ -214,6 +215,7 @@ function Guion({ x, imagen, clase }: { x: PropuestaDeVideo; imagen: boolean; cla
           </div>
         )}
       </div>
+      {!imagen && <LaminaDeTiempos planos={x.planos} segundos={x.segundos} alVer={(n) => { const i = celdas.findIndex((c) => c.p.n === n); if (i >= 0) setDesde(Math.max(0, Math.min(i, hay - CUADROS_A_LO_ANCHO))) }} />}
       {hay
         ? (
           <div className="mt-1">
@@ -226,6 +228,36 @@ function Guion({ x, imagen, clase }: { x: PropuestaDeVideo; imagen: boolean; cla
         )
         : <p className="mt-1.5 text-dato"><SinDato /></p>}
     </div>
+  )
+}
+
+/**
+ * M7 · 29-nov · LA LÁMINA DE TIEMPOS: la pieza entera en una tira, antes de pagar el video. Cada plano es un bloque tan ancho como sus segundos, con su número, su tramo
+ * y su primer cuadro de borrador; tocarlo lleva el visor de abajo a ese plano (no elige nada). Sin tiempos del guion, no se dibuja (no se inventan).
+ */
+export function LaminaDeTiempos({ planos, segundos, alVer }: { planos: PlanoDePropuesta[]; segundos: number | null; alVer: (n: number) => void }) {
+  const conTiempo = planos.filter((p) => p.desde != null && p.hasta != null && p.hasta > p.desde)
+  if (!conTiempo.length) return null
+  const total = segundos ?? Math.max(...conTiempo.map((p) => p.hasta as number))
+  return (
+    <ol data-lamina-de-tiempos aria-label="La pieza plano por plano, con sus segundos" className="mt-1 mb-2 flex w-full gap-0.5">
+      {conTiempo.map((p) => {
+        const dura = (p.hasta as number) - (p.desde as number)
+        return (
+          <li key={p.n} data-tramo={p.n} style={{ flexGrow: dura, flexBasis: 0 }} className="min-w-[2.75rem]">
+            <button type="button" onClick={() => alVer(p.n)} aria-label={`Ver el plano ${p.n} (${tramo(p)})`} title={`${p.n} · ${rolLegible(p.rol) ?? ""} · ${tramo(p)}`}
+              className="group relative flex h-16 w-full items-end overflow-hidden rounded-control border border-linea bg-carbon text-left hover:border-linea-oro focus-visible:outline focus-visible:outline-1 focus-visible:outline-oro">
+              {/* eslint-disable-next-line @next/next/no-img-element -- cuadro del almacén de la plataforma, ya en tamaño de borrador */}
+              {p.imagenes[0] && <img src={p.imagenes[0]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-60 group-hover:opacity-80" />}
+              <span className="relative w-full whitespace-nowrap bg-gradient-to-t from-black/80 to-transparent px-1 pb-0.5 pt-3 text-rotulo leading-tight text-hueso">
+                <span className="text-oro">{p.n}</span> <span className="[font-variant-numeric:tabular-nums]">{tramo(p)}</span>
+              </span>
+            </button>
+          </li>
+        )
+      })}
+      <li className="sr-only">{`En total ${total} s`}</li>
+    </ol>
   )
 }
 
