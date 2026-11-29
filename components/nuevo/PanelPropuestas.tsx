@@ -30,7 +30,9 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
   textoInicial?: string
 }) {
   const p = decision.propuestas
-  const [elegida, setElegida] = useState<string | null>(elegidaInicial ?? (p.lista.length === 1 ? p.lista[0].id : null))
+  // 29-nov (Emilio 09:45Z por Lenovo · «¿por qué sale elegida así?»): NINGUNA propuesta viene elegida, ni siquiera si es la única.
+  //   «✓ Elegida» y «Aprobar» solo aparecen después del clic de Emilio en «Elegir esta» (sea 1 o 3).
+  const [elegida, setElegida] = useState<string | null>(elegidaInicial)
   const [observando, setObservando] = useState(observandoInicial)
   const [texto, setTexto] = useState(textoInicial)
   const [enviando, setEnviando] = useState<"aprobar" | "pedir_cambios" | null>(null)
