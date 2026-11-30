@@ -131,7 +131,7 @@ describe("3 · la línea de información bajo el guion", () => {
     const c = abrir(decision(video(), "Taller El Pistón"))
     const t = tarjeta(c, "P1")
     const linea = t.querySelector("[data-costo]") as HTMLElement
-    expect(linea.textContent).toContain("Borrador US$ 1,35"); expect(linea.textContent).toContain("Final US$ 7,80"); expect(linea.textContent).toContain("Ver el video ›")
+    expect(linea.textContent).toContain("Borrador US$ 1,35"); expect(linea.textContent).toContain("Final ≈ US$ 7,80 cotizado gratis") /* M7 · 29-nov: el final es una cotización gratis */; expect(linea.textContent).toContain("Ver el video ›")
     expect(t.querySelector("video")).toBeNull()
     fireEvent.click(t.querySelector("[data-boton-video]")!)
     expect(t.querySelector("video[data-borrador-video]")?.getAttribute("src")).toBe("https://almacen.example/borradores/p1.mp4")
