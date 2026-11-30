@@ -371,4 +371,20 @@ describe("30-nov · decisión de Emilio · «Sin / Con texto animado» se elige 
     expect(a.validar({ encargo_id: ENCARGO, ronda: 1, propuesta_id: "P2", texto_animado: false })).toEqual({ ok: true, cuerpo: { encargo_id: ENCARGO, ronda: 1, propuesta_id: "P2", texto_animado: false } })
     for (const t of ["true", 1, 0, null, "con", {}]) expect(a.validar({ encargo_id: ENCARGO, ronda: 1, propuesta_id: "P2", texto_animado: t }).ok, JSON.stringify(t)).toBe(false)
   })
+  // 🟡 CC5 a #378 (s1, s6): la decisión es «solo en video»
+  it("🔴 en propuestas de IMAGEN la opción no aparece, ni siquiera con una propuesta elegida", () => {
+    const v = render(createElement(PanelPropuestas, { decision: decision({}, { familia: "imagen" }), onCerrar: () => undefined }))
+    fireEvent.click(v.container.querySelector('[data-elegir="P2"]')!)
+    expect(v.container.querySelector("[data-que-pasa]")!.textContent).toContain("«Un día en la clínica»")
+    expect(v.container.querySelector("[data-texto-animado]")).toBeNull()
+    expect(v.container.querySelector("[data-que-pasa]")!.textContent).not.toMatch(/texto animado/)
+  })
+  it("🔴 aprobar una propuesta de IMAGEN no manda `texto_animado`", async () => {
+    const f = ok()
+    const v = render(createElement(PanelPropuestas, { decision: decision({}, { familia: "imagen" }), onCerrar: () => undefined, fetchImpl: f as never }))
+    fireEvent.click(v.container.querySelector('[data-elegir="P2"]')!)
+    fireEvent.click(v.container.querySelector('[data-verbo="aprobar"]')!)
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(String(f.mock.calls[0][1]!.body))).toEqual({ encargo_id: ENCARGO, ronda: 1, propuesta_id: "P2" })
+  })
 })
