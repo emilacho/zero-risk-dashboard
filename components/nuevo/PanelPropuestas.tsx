@@ -36,6 +36,8 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
   const [observando, setObservando] = useState(observandoInicial)
   const [texto, setTexto] = useState(textoInicial)
   const [enviando, setEnviando] = useState<"aprobar" | "pedir_cambios" | null>(null)
+  // 30-nov · decisión de Emilio: el texto animado se elige en cada propuesta al aprobar (por omisión, sin: como sale hoy)
+  const [textoAnimado, setTextoAnimado] = useState(false)
   const [resultado, setResultado] = useState<ResultadoDePropuestas | null>(null)
   const sinVueltas = p.quedan_vueltas === 0
   const laElegida = p.lista.find((x) => x.id === elegida) ?? null
@@ -44,7 +46,7 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
     setEnviando(v); setResultado(null)
     try {
       const r = v === "aprobar"
-        ? await contestarPropuestas("propuestas-aprobar", { encargo_id: p.encargo_id, ronda: p.ronda, propuesta_id: elegida! }, fetchImpl)
+        ? await contestarPropuestas("propuestas-aprobar", { encargo_id: p.encargo_id, ronda: p.ronda, propuesta_id: elegida!, ...(p.familia !== "imagen" ? { texto_animado: textoAnimado } : {}) }, fetchImpl)
         : await contestarPropuestas("propuestas-cambios", { encargo_id: p.encargo_id, ronda: p.ronda, observaciones: texto.trim() }, fetchImpl)
       setResultado(r)
     } finally { setEnviando(null) }
@@ -86,10 +88,24 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
               className="mt-2 block w-full resize-y rounded-control border border-linea bg-carbon px-4 py-3 text-cuerpo text-hueso placeholder:text-gris focus:border-linea-oro focus:outline-none" />
           </label>
         )}
+        {p.familia !== "imagen" && laElegida && !observando && (
+          <div data-texto-animado className="mb-4 flex flex-col items-center gap-2">
+            <Rotulo className="text-center">Texto animado sobre el video</Rotulo>
+            <div role="radiogroup" aria-label="Texto animado sobre el video" className="flex gap-2">
+              {([[false, "Sin texto animado"], [true, "Con texto animado"]] as const).map(([v, t]) => (
+                <button key={t} type="button" role="radio" aria-checked={textoAnimado === v} data-opcion={v ? "con" : "sin"} disabled={!!enviando} onClick={() => setTextoAnimado(v)}
+                  className={`rounded-control border px-3 py-2 text-boton font-medio ${textoAnimado === v ? "border-linea-oro bg-grafito-2 text-oro" : "border-linea text-gris hover:border-linea-oro"}`}>{t}</button>
+              ))}
+            </div>
+            <p data-texto-animado-que className="text-center text-dato text-gris">{textoAnimado
+              ? "El texto de cada plano, los subtítulos y el cierre con tu logo se dibujan encima del video. Sin costo extra."
+              : "El video sale tal como lo filma el proveedor, sin letras encima."}</p>
+          </div>
+        )}
         <p data-que-pasa className="mb-1 text-center text-dato text-gris">{observando
           ? "Pedir cambios devuelve tus observaciones a la mesa: corrige el borrador y vuelve a presentar las propuestas."
           : laElegida
-            ? <>Aprobar fabrica <span className="text-hueso">«{laElegida.nombre}»</span> en máxima calidad y el resto corre solo.{sinVueltas ? "" : " Pedir cambios devuelve tus observaciones a la mesa."}</>
+            ? <>Aprobar fabrica <span className="text-hueso">«{laElegida.nombre}»</span> en máxima calidad{p.familia !== "imagen" ? (textoAnimado ? ", con texto animado," : ", sin texto animado,") : ""} y el resto corre solo.{sinVueltas ? "" : " Pedir cambios devuelve tus observaciones a la mesa."}</>
             : "Elige una propuesta para aprobarla."}</p>
         {sinVueltas && <p data-sin-vueltas className="text-center text-dato text-gris">Ya no quedan rondas de cambios: elige una y apruébala.</p>}
         <Acciones>

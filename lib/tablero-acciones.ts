@@ -76,7 +76,10 @@ export const ACCIONES: Record<NombreDeAccion, DefinicionDeAccion> = {
     gasta: null,
     validar: (c) => {
       const id = conId(c, "encargo_id"), ronda = rondaDe(c), p = texto(c.propuesta_id)
-      return !id ? mal("falta el encargo") : !ronda ? mal("falta la ronda") : !PROPUESTA_ID.test(p) ? mal("falta la propuesta elegida") : { ok: true, cuerpo: { encargo_id: id, ronda, propuesta_id: p } }
+      // 30-nov · decisión de Emilio: el texto animado se elige en cada propuesta al aprobar (solo verdadero o falso; sin el dato, manda la plantilla)
+      const ta = c.texto_animado
+      if (ta !== undefined && typeof ta !== "boolean") return mal("la opción de texto animado no se entendió")
+      return !id ? mal("falta el encargo") : !ronda ? mal("falta la ronda") : !PROPUESTA_ID.test(p) ? mal("falta la propuesta elegida") : { ok: true, cuerpo: { encargo_id: id, ronda, propuesta_id: p, ...(typeof ta === "boolean" ? { texto_animado: ta } : {}) } }
     },
   },
   "propuestas-cambios": {

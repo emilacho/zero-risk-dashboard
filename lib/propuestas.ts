@@ -195,7 +195,7 @@ const MOTIVO: Record<string, { texto: string; recargar: boolean }> = {
 
 export async function contestarPropuestas(
   accion: "propuestas-aprobar" | "propuestas-cambios",
-  cuerpo: { encargo_id: string; ronda: number; propuesta_id?: string; observaciones?: string },
+  cuerpo: { encargo_id: string; ronda: number; propuesta_id?: string; observaciones?: string; /** 30-nov · solo video: el dueño elige si lleva texto animado */ texto_animado?: boolean },
   fetchImpl: typeof fetch = fetch,
 ): Promise<ResultadoDePropuestas> {
   try {
