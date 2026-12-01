@@ -5,7 +5,7 @@ import { Acciones, Aviso, BOTON_PRINCIPAL, BOTON_SECUNDARIO, PanelBase, Rotulo }
 import { ConNombres, SinDato } from "@/components/nuevo/FichaDeDecision"
 import { NOMBRE_DEL_VERBO, NOMBRE_MIENTRAS_SALE } from "@/lib/ficha-de-decision"
 import type { Decision } from "@/lib/direccion-decisiones"
-import { TOPE_OBSERVACIONES, claseLegible, contestarPropuestas, dolares, nombreDeLaLamina, rolLegible, textosDeLaPublicacion, tramo, type ClaseDeImagen, type PlanoDePropuesta, type PropuestaDeVideo, type Propuestas, type ResultadoDePropuestas } from "@/lib/propuestas"
+import { TOPE_OBSERVACIONES, claseLegible, contestarPropuestas, dolares, efectoLegible, nombreDeLaLamina, rolLegible, textosDeLaPublicacion, tramo, type ClaseDeImagen, type PlanoDePropuesta, type PropuestaDeVideo, type Propuestas, type ResultadoDePropuestas } from "@/lib/propuestas"
 
 /**
  * PROPUESTAS (Sprint 2 · boceto aprobado por Emilio 16-nov 22:23 · `raw/evidencia/2026-11-16-sprint2-tarjeta-propuestas/`).
@@ -261,10 +261,11 @@ export function LaminaDeTiempos({ planos, segundos, alVer }: { planos: PlanoDePr
         const dura = (p.hasta as number) - (p.desde as number)
         return (
           <li key={p.n} data-tramo={p.n} style={{ flexGrow: dura, flexBasis: 0 }} className="min-w-[2.75rem]">
-            <button type="button" onClick={() => alVer(p.n)} aria-label={`Ver el plano ${p.n} (${tramo(p)})`} title={`${p.n} · ${rolLegible(p.rol) ?? ""} · ${tramo(p)}`}
+            <button type="button" onClick={() => alVer(p.n)} aria-label={`Ver el plano ${p.n} (${tramo(p)})${p.efectos?.length ? ` · efecto: ${p.efectos.map(efectoLegible).join("; ")}` : ""}`} title={`${p.n} · ${rolLegible(p.rol) ?? ""} · ${tramo(p)}${p.efectos?.length ? ` · ${p.efectos.map(efectoLegible).join("; ")}` : ""}`}
               className="group relative flex h-16 w-full items-end overflow-hidden rounded-control border border-linea bg-carbon text-left hover:border-linea-oro focus-visible:outline focus-visible:outline-1 focus-visible:outline-oro">
               {/* eslint-disable-next-line @next/next/no-img-element -- cuadro del almacén de la plataforma, ya en tamaño de borrador */}
               {p.imagenes[0] && <img src={p.imagenes[0]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-60 group-hover:opacity-80" />}
+              {(p.efectos?.length ?? 0) > 0 && p.efectos && <span data-efecto-del-tramo className="absolute left-0.5 top-0.5 max-w-[calc(100%-0.25rem)] truncate rounded-sm bg-carbon/85 px-1 text-rotulo leading-tight text-oro">✦ {p.efectos[0].nombre}{p.efectos.length > 1 ? ` +${p.efectos.length - 1}` : ""}</span>}
               <span className="relative w-full whitespace-nowrap bg-gradient-to-t from-carbon/90 to-transparent px-1 pb-0.5 pt-3 text-rotulo leading-tight text-hueso">
                 <span className="text-oro">{p.n}</span> <span className="[font-variant-numeric:tabular-nums]">{tramo(p)}</span>
               </span>
@@ -291,6 +292,7 @@ function Cuadro({ c }: { c: Celda }) {
       {c.i > 0 ? <span data-continua className="text-rotulo text-gris">sigue el plano</span> : <>
         <span className="text-rotulo text-gris">{tramo(p) ?? <SinDato />}</span>
         <span className="text-rotulo leading-snug text-hueso">{p.texto_en_pantalla ? `«${p.texto_en_pantalla}»` : <span className="text-gris">sin texto</span>}</span>
+        <span data-efecto-del-plano className="text-rotulo leading-snug">{p.efectos?.length ? p.efectos.map((e) => <span key={e.id} className="block text-oro">✦ {efectoLegible(e)}</span>) : <span className="text-gris">sin efecto</span>}</span>
       </>}
     </li>
   )

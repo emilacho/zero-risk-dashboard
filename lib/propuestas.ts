@@ -24,7 +24,12 @@ export interface PlanoDePropuesta {
   foto_propia: boolean | null
   /** 26-nov · de dónde salió la imagen, como lo dice la plataforma («imagen de tu web», «cuadro de tu video», «foto propia», «imagen generada»). null = no se dijo */
   origen_de_la_foto: string | null
+  /** 01-dic · M7 + M4c · los efectos que la mesa propuso para el plano (nombre del catálogo y, si muestra un dato, la cifra del material). Vacío = ninguno */
+  efectos?: EfectoDelPlano[]
 }
+
+/** un efecto propuesto para un plano, como lo manda la plataforma */
+export interface EfectoDelPlano { id: string; nombre: string; dato: string | null }
 /** 17-nov · el texto que acompaña la publicación de una pieza de imagen (pie, hashtags, llamado) */
 export interface TextoDeLaPublicacion { texto_base: string | null; pie_de_foto: string | null; hashtags: string[]; llamado: string | null }
 export interface PropuestaDeVideo {
@@ -69,6 +74,17 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object"
 const txt = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null)
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null)
 const noNegativo = (v: unknown): number | null => { const n = num(v); return n != null && n >= 0 ? n : null }
+/** los efectos del plano: solo los que traen id y nombre legibles (lo que no cuadra se descarta, no se inventa) */
+export function leerEfectosDelPlano(v: unknown): EfectoDelPlano[] {
+  return (Array.isArray(v) ? v : []).flatMap((e) => {
+    const o = obj(e), id = txt(o.id), nombre = txt(o.nombre)
+    return id && nombre ? [{ id, nombre, dato: txt(o.dato) }] : []
+  })
+}
+
+/** un efecto en palabras: «Billete · 35 años»; sin dato, solo el nombre */
+export const efectoLegible = (e: EfectoDelPlano): string => (e.dato ? `${e.nombre} · ${e.dato}` : e.nombre)
+
 /** solo direcciones web: un texto cualquiera no se pone como imagen ni como video */
 const url = (v: unknown): string | null => { const t = txt(v); return t && /^https?:\/\//i.test(t) ? t : null }
 
@@ -85,6 +101,7 @@ function leerPlano(v: unknown, k: number): PlanoDePropuesta {
     imagenes,
     foto_propia: typeof p.foto_propia === "boolean" ? p.foto_propia : null,
     origen_de_la_foto: txt(p.origen_de_la_foto),
+    efectos: leerEfectosDelPlano(p.efectos),
   }
 }
 
