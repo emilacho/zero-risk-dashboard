@@ -38,15 +38,18 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
   const [enviando, setEnviando] = useState<"aprobar" | "pedir_cambios" | null>(null)
   // 30-nov · decisión de Emilio: el texto animado se elige en cada propuesta al aprobar (por omisión, sin: como sale hoy)
   const [textoAnimado, setTextoAnimado] = useState(false)
+  // 01-dic · M16 C2 · el ensayo 3D gris en el clip: solo si la elegida lo trae; por omisión, sin (encarece el clip)
+  const [ensayo3d, setEnsayo3d] = useState(false)
   const [resultado, setResultado] = useState<ResultadoDePropuestas | null>(null)
   const sinVueltas = p.quedan_vueltas === 0
   const laElegida = p.lista.find((x) => x.id === elegida) ?? null
+  const conEnsayo = p.familia !== "imagen" && !!laElegida?.ensayo
 
   const mandar = async (v: "aprobar" | "pedir_cambios") => {
     setEnviando(v); setResultado(null)
     try {
       const r = v === "aprobar"
-        ? await contestarPropuestas("propuestas-aprobar", { encargo_id: p.encargo_id, ronda: p.ronda, propuesta_id: elegida!, ...(p.familia !== "imagen" ? { texto_animado: textoAnimado } : {}) }, fetchImpl)
+        ? await contestarPropuestas("propuestas-aprobar", { encargo_id: p.encargo_id, ronda: p.ronda, propuesta_id: elegida!, ...(p.familia !== "imagen" ? { texto_animado: textoAnimado } : {}), ...(conEnsayo ? { ensayo_3d: ensayo3d } : {}) }, fetchImpl)
         : await contestarPropuestas("propuestas-cambios", { encargo_id: p.encargo_id, ronda: p.ronda, observaciones: texto.trim() }, fetchImpl)
       setResultado(r)
     } finally { setEnviando(null) }
@@ -102,10 +105,24 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
               : "El video sale tal como lo filma el proveedor, sin letras encima."}</p>
           </div>
         )}
+        {conEnsayo && !observando && (
+          <div data-ensayo-3d className="mb-4 flex flex-col items-center gap-2">
+            <Rotulo className="text-center">Ensayo 3D en el clip</Rotulo>
+            <div role="radiogroup" aria-label="Ensayo 3D en el clip" className="flex gap-2">
+              {([[false, "Sin ensayo 3D"], [true, "Con ensayo 3D"]] as const).map(([v, t]) => (
+                <button key={t} type="button" role="radio" aria-checked={ensayo3d === v} data-opcion={v ? "con" : "sin"} disabled={!!enviando} onClick={() => setEnsayo3d(v)}
+                  className={`rounded-control border px-3 py-2 text-boton font-medio ${ensayo3d === v ? "border-linea-oro bg-grafito-2 text-oro" : "border-linea text-gris hover:border-linea-oro"}`}>{t}</button>
+              ))}
+            </div>
+            <p data-ensayo-3d-que className="text-center text-dato text-gris">{ensayo3d
+              ? laElegida!.ensayo!.aviso
+              : "Los clips salen sin el ensayo gris: el modelo decide la cámara y la puesta solo con el guion."}</p>
+          </div>
+        )}
         <p data-que-pasa className="mb-1 text-center text-dato text-gris">{observando
           ? "Pedir cambios devuelve tus observaciones a la mesa: corrige el borrador y vuelve a presentar las propuestas."
           : laElegida
-            ? <>Aprobar fabrica <span className="text-hueso">«{laElegida.nombre}»</span> en máxima calidad{p.familia !== "imagen" ? (textoAnimado ? ", con texto animado," : ", sin texto animado,") : ""} y el resto corre solo.{sinVueltas ? "" : " Pedir cambios devuelve tus observaciones a la mesa."}</>
+            ? <>Aprobar fabrica <span className="text-hueso">«{laElegida.nombre}»</span> en máxima calidad{p.familia !== "imagen" ? (textoAnimado ? ", con texto animado" : ", sin texto animado") : ""}{conEnsayo ? (ensayo3d ? " y con ensayo 3D," : " y sin ensayo 3D,") : p.familia !== "imagen" ? "," : ""} y el resto corre solo.{sinVueltas ? "" : " Pedir cambios devuelve tus observaciones a la mesa."}</>
             : "Elige una propuesta para aprobarla."}</p>
         {sinVueltas && <p data-sin-vueltas className="text-center text-dato text-gris">Ya no quedan rondas de cambios: elige una y apruébala.</p>}
         <Acciones>

@@ -79,7 +79,10 @@ export const ACCIONES: Record<NombreDeAccion, DefinicionDeAccion> = {
       // 30-nov · decisión de Emilio: el texto animado se elige en cada propuesta al aprobar (solo verdadero o falso; sin el dato, manda la plantilla)
       const ta = c.texto_animado
       if (ta !== undefined && typeof ta !== "boolean") return mal("la opción de texto animado no se entendió")
-      return !id ? mal("falta el encargo") : !ronda ? mal("falta la ronda") : !PROPUESTA_ID.test(p) ? mal("falta la propuesta elegida") : { ok: true, cuerpo: { encargo_id: id, ronda, propuesta_id: p, ...(typeof ta === "boolean" ? { texto_animado: ta } : {}) } }
+      // 01-dic · M16 C2 · el ensayo 3D gris en el clip (solo verdadero o falso; sin el dato, no)
+      const e3 = c.ensayo_3d
+      if (e3 !== undefined && typeof e3 !== "boolean") return mal("la opción de ensayo 3D no se entendió")
+      return !id ? mal("falta el encargo") : !ronda ? mal("falta la ronda") : !PROPUESTA_ID.test(p) ? mal("falta la propuesta elegida") : { ok: true, cuerpo: { encargo_id: id, ronda, propuesta_id: p, ...(typeof ta === "boolean" ? { texto_animado: ta } : {}), ...(typeof e3 === "boolean" ? { ensayo_3d: e3 } : {}) } }
     },
   },
   "propuestas-cambios": {
