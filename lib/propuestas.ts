@@ -48,7 +48,11 @@ export interface PropuestaDeVideo {
   planos: PlanoDePropuesta[]
   /** 17-nov · imagen: el pie, los hashtags y el llamado de la publicación; null = no viene (video, o la mesa no lo escribió) */
   texto_de_la_publicacion: TextoDeLaPublicacion | null
+  /** 01-dic · M16 C2 · los planos que la mesa propone ensayar en 3D y el aviso de costo de llevarlos al clip; null = la propuesta no trae ensayo (no se ofrece la opción) */
+  ensayo: EnsayoDeLaPropuesta | null
 }
+/** 01-dic · M16 C2 · lo que la plataforma dice del ensayo 3D de una propuesta (`ensayoDeLaPropuesta`): sin planos o sin aviso legible, no hay ensayo */
+export interface EnsayoDeLaPropuesta { planos: number[]; segundos: number | null; costo_de_lista_usd: number | null; aviso: string }
 /** 17-nov · contrato `CONTRATO-CC5-a-CC1-CC6-CC7-propuestas-en-imagen.md` §2: sin `familia`, video (como hasta hoy) */
 export type FamiliaDePropuestas = "video" | "imagen"
 export type ClaseDeImagen = "kit" | "carrusel" | "post_img"
@@ -115,6 +119,13 @@ function leerTextoDeLaPublicacion(v: unknown): TextoDeLaPublicacion | null {
   return r.texto_base || r.pie_de_foto || r.llamado || r.hashtags.length ? r : null
 }
 
+function leerEnsayo(v: unknown): EnsayoDeLaPropuesta | null {
+  const e = obj(v)
+  const planos = (Array.isArray(e.planos) ? e.planos : []).filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n > 0)
+  const aviso = txt(e.aviso)
+  return planos.length && aviso ? { planos, segundos: noNegativo(e.segundos), costo_de_lista_usd: noNegativo(e.costo_de_lista_usd), aviso } : null
+}
+
 function leerPropuesta(v: unknown): PropuestaDeVideo | null {
   const p = obj(v)
   const id = txt(p.id), nombre = txt(p.nombre)
@@ -127,6 +138,7 @@ function leerPropuesta(v: unknown): PropuestaDeVideo | null {
     costo: { borrador_usd: noNegativo(c.borrador_usd), final_usd: noNegativo(c.final_usd) },
     planos: (Array.isArray(p.planos) ? p.planos : []).map(leerPlano),
     texto_de_la_publicacion: leerTextoDeLaPublicacion(p.texto_de_la_publicacion),
+    ensayo: leerEnsayo(p.ensayo),
   }
 }
 
@@ -212,7 +224,7 @@ const MOTIVO: Record<string, { texto: string; recargar: boolean }> = {
 
 export async function contestarPropuestas(
   accion: "propuestas-aprobar" | "propuestas-cambios",
-  cuerpo: { encargo_id: string; ronda: number; propuesta_id?: string; observaciones?: string; /** 30-nov · solo video: el dueño elige si lleva texto animado */ texto_animado?: boolean },
+  cuerpo: { encargo_id: string; ronda: number; propuesta_id?: string; observaciones?: string; /** 30-nov · solo video: el dueño elige si lleva texto animado */ texto_animado?: boolean; /** 01-dic · M16 C2 · solo si la propuesta trae ensayo: el clip lleva el ensayo 3D gris (cuesta más) */ ensayo_3d?: boolean },
   fetchImpl: typeof fetch = fetch,
 ): Promise<ResultadoDePropuestas> {
   try {
