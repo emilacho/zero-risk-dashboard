@@ -442,6 +442,20 @@ describe("10-dic · botón «Subtítulos» (boceto aprobado por Emilio 18:34Z ·
     fireEvent.click(v.container.querySelector('[data-verbo="pedir_cambios"]')!)
     expect(v.container.querySelector("[data-subtitulos]")).toBeNull()
   })
+  it("🔴 (t11 de CC6) mientras se envía la aprobación, «Sin / Con subtítulos» no se pueden tocar y la frase no cambia", async () => {
+    let soltar: (r: Response) => void = () => undefined
+    const f = vi.fn<(u: string, i?: RequestInit) => Promise<Response>>(() => new Promise<Response>((ok) => { soltar = ok }))
+    const v = render(createElement(PanelPropuestas, { decision: decision(), onCerrar: () => undefined, fetchImpl: f as never }))
+    fireEvent.click(v.container.querySelector('[data-elegir="P1"]')!)
+    fireEvent.click(v.container.querySelector('[data-verbo="aprobar"]')!)
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(1))
+    expect(opcion(v, "sin")!.disabled).toBe(true)
+    expect(opcion(v, "con")!.disabled).toBe(true)
+    fireEvent.click(opcion(v, "con")!)
+    expect(opcion(v, "con")!.getAttribute("aria-checked")).toBe("false")
+    expect(v.container.querySelector("[data-que-pasa]")!.textContent).toContain(", sin subtítulos,")
+    soltar(await respuesta(200, { ok: true, accion: "propuestas-aprobar" }))
+  })
   it("🔴 en propuestas de IMAGEN no aparece ni viaja", async () => {
     const f = ok()
     const v = render(createElement(PanelPropuestas, { decision: decision({}, { familia: "imagen" }), onCerrar: () => undefined, fetchImpl: f as never }))
