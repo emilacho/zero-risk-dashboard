@@ -224,7 +224,7 @@ const MOTIVO: Record<string, { texto: string; recargar: boolean }> = {
 
 export async function contestarPropuestas(
   accion: "propuestas-aprobar" | "propuestas-cambios",
-  cuerpo: { encargo_id: string; ronda: number; propuesta_id?: string; observaciones?: string; /** 30-nov · solo video: el dueño elige si lleva texto animado */ texto_animado?: boolean; /** 01-dic · M16 C2 · solo si la propuesta trae ensayo: el clip lleva el ensayo 3D gris (cuesta más) */ ensayo_3d?: boolean },
+  cuerpo: { encargo_id: string; ronda: number; propuesta_id?: string; observaciones?: string; /** 30-nov · solo video: el dueño elige si lleva texto animado */ texto_animado?: boolean; /** 10-dic · botón «Subtítulos» (boceto aprobado por Emilio 18:34Z) · solo video: el dueño elige si lleva subtítulos */ subtitulos?: boolean; /** 01-dic · M16 C2 · solo si la propuesta trae ensayo: el clip lleva el ensayo 3D gris (cuesta más) */ ensayo_3d?: boolean },
   fetchImpl: typeof fetch = fetch,
 ): Promise<ResultadoDePropuestas> {
   try {
