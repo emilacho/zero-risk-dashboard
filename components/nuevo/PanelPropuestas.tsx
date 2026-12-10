@@ -38,6 +38,8 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
   const [enviando, setEnviando] = useState<"aprobar" | "pedir_cambios" | null>(null)
   // 30-nov · decisión de Emilio: el texto animado se elige en cada propuesta al aprobar (por omisión, sin: como sale hoy)
   const [textoAnimado, setTextoAnimado] = useState(false)
+  // 10-dic · botón «Subtítulos» (boceto aprobado por Emilio 18:34Z): el dueño elige en cada pieza si lleva subtítulos (por omisión, sin)
+  const [subtitulos, setSubtitulos] = useState(false)
   // 01-dic · M16 C2 · el ensayo 3D gris en el clip: solo si la elegida lo trae; por omisión, sin (encarece el clip)
   const [ensayo3d, setEnsayo3d] = useState(false)
   const [resultado, setResultado] = useState<ResultadoDePropuestas | null>(null)
@@ -49,7 +51,7 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
     setEnviando(v); setResultado(null)
     try {
       const r = v === "aprobar"
-        ? await contestarPropuestas("propuestas-aprobar", { encargo_id: p.encargo_id, ronda: p.ronda, propuesta_id: elegida!, ...(p.familia !== "imagen" ? { texto_animado: textoAnimado } : {}), ...(conEnsayo ? { ensayo_3d: ensayo3d } : {}) }, fetchImpl)
+        ? await contestarPropuestas("propuestas-aprobar", { encargo_id: p.encargo_id, ronda: p.ronda, propuesta_id: elegida!, ...(p.familia !== "imagen" ? { texto_animado: textoAnimado, subtitulos } : {}), ...(conEnsayo ? { ensayo_3d: ensayo3d } : {}) }, fetchImpl)
         : await contestarPropuestas("propuestas-cambios", { encargo_id: p.encargo_id, ronda: p.ronda, observaciones: texto.trim() }, fetchImpl)
       setResultado(r)
     } finally { setEnviando(null) }
@@ -101,8 +103,22 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
               ))}
             </div>
             <p data-texto-animado-que className="text-center text-dato text-gris">{textoAnimado
-              ? "El texto de cada plano, los subtítulos y el cierre con tu logo se dibujan encima del video. Sin costo extra."
+              ? "El texto de cada plano y el cierre con tu logo se dibujan encima del video. Sin costo extra."
               : "El video sale tal como lo filma el proveedor, sin letras encima."}</p>
+          </div>
+        )}
+        {p.familia !== "imagen" && laElegida && !observando && (
+          <div data-subtitulos className="mb-4 flex flex-col items-center gap-2">
+            <Rotulo className="text-center">Subtítulos</Rotulo>
+            <div role="radiogroup" aria-label="Subtítulos" className="flex gap-2">
+              {([[false, "Sin subtítulos"], [true, "Con subtítulos"]] as const).map(([v, t]) => (
+                <button key={t} type="button" role="radio" aria-checked={subtitulos === v} data-opcion-sub={v ? "con" : "sin"} disabled={!!enviando} onClick={() => setSubtitulos(v)}
+                  className={`rounded-control border px-3 py-2 text-boton font-medio ${subtitulos === v ? "border-linea-oro bg-grafito-2 text-oro" : "border-linea text-gris hover:border-linea-oro"}`}>{t}</button>
+              ))}
+            </div>
+            <p data-subtitulos-que className="text-center text-dato text-gris">{subtitulos
+              ? "Un agente escucha la voz, corrige cada palabra con el guion y tu marca, y la escribe en grande mientras se dice. Solo el costo del agente."
+              : "El video sale sin subtítulos."}</p>
           </div>
         )}
         {conEnsayo && !observando && (
@@ -122,7 +138,7 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
         <p data-que-pasa className="mb-1 text-center text-dato text-gris">{observando
           ? "Pedir cambios devuelve tus observaciones a la mesa: corrige el borrador y vuelve a presentar las propuestas."
           : laElegida
-            ? <>Aprobar fabrica <span className="text-hueso">«{laElegida.nombre}»</span> en máxima calidad{p.familia !== "imagen" ? (textoAnimado ? ", con texto animado" : ", sin texto animado") : ""}{conEnsayo ? (ensayo3d ? " y con ensayo 3D," : " y sin ensayo 3D,") : p.familia !== "imagen" ? "," : ""} y el resto corre solo.{sinVueltas ? "" : " Pedir cambios devuelve tus observaciones a la mesa."}</>
+            ? <>Aprobar fabrica <span className="text-hueso">«{laElegida.nombre}»</span> en máxima calidad{p.familia !== "imagen" ? (textoAnimado ? ", con texto animado" : ", sin texto animado") + (subtitulos ? ", con subtítulos" : ", sin subtítulos") : ""}{conEnsayo ? (ensayo3d ? " y con ensayo 3D," : " y sin ensayo 3D,") : p.familia !== "imagen" ? "," : ""} y el resto corre solo.{sinVueltas ? "" : " Pedir cambios devuelve tus observaciones a la mesa."}</>
             : "Elige una propuesta para aprobarla."}</p>
         {sinVueltas && <p data-sin-vueltas className="text-center text-dato text-gris">Ya no quedan rondas de cambios: elige una y apruébala.</p>}
         <Acciones>

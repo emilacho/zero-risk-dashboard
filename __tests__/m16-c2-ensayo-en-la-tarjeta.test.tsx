@@ -48,11 +48,11 @@ describe("la opción en la tarjeta", () => {
     expect(v.container.querySelector("[data-ensayo-3d]")).toBeNull()
     elegir(v, "P2")
     expect(v.container.querySelector("[data-ensayo-3d]")).toBeNull()
-    expect(v.container.querySelector("[data-que-pasa]")!.textContent).toContain("sin texto animado, y el resto corre solo")
+    expect(v.container.querySelector("[data-que-pasa]")!.textContent).toContain("sin texto animado, sin subtítulos, y el resto corre solo")
     elegir(v, "P1")
     expect(opcion(v, "sin")!.getAttribute("aria-checked")).toBe("true")
     expect(v.container.querySelector("[data-ensayo-3d-que]")!.textContent).toMatch(/sin el ensayo gris/)
-    expect(v.container.querySelector("[data-que-pasa]")!.textContent).toContain("sin texto animado y sin ensayo 3D, y el resto corre solo")
+    expect(v.container.querySelector("[data-que-pasa]")!.textContent).toContain("sin texto animado, sin subtítulos y sin ensayo 3D, y el resto corre solo")
   })
   it("🔴 «Con ensayo 3D» muestra el aviso de costo de la plataforma tal cual, y aprobar manda `ensayo_3d: true`", async () => {
     const f = ok()
@@ -60,7 +60,7 @@ describe("la opción en la tarjeta", () => {
     elegir(v, "P1"); fireEvent.click(opcion(v, "con")!)
     expect(v.container.querySelector("[data-ensayo-3d-que]")!.textContent).toBe(AVISO)
     expect(v.container.querySelector("[data-que-pasa]")!.textContent).toContain("y con ensayo 3D")
-    expect(await aprobar(v, f)).toEqual({ encargo_id: ENCARGO, ronda: 1, propuesta_id: "P1", texto_animado: false, ensayo_3d: true })
+    expect(await aprobar(v, f)).toEqual({ encargo_id: ENCARGO, ronda: 1, propuesta_id: "P1", texto_animado: false, subtitulos: false, ensayo_3d: true })
   })
   it("🔴 aprobar sin tocarla manda `ensayo_3d: false`", async () => {
     const f = ok()
@@ -72,7 +72,7 @@ describe("la opción en la tarjeta", () => {
     const f = ok()
     const v = render(createElement(PanelPropuestas, { decision: decision(), onCerrar: () => undefined, fetchImpl: f as never }))
     elegir(v, "P1"); fireEvent.click(opcion(v, "con")!); elegir(v, "P2")
-    expect(await aprobar(v, f)).toEqual({ encargo_id: ENCARGO, ronda: 1, propuesta_id: "P2", texto_animado: false })
+    expect(await aprobar(v, f)).toEqual({ encargo_id: ENCARGO, ronda: 1, propuesta_id: "P2", texto_animado: false, subtitulos: false })
   })
   it("en IMAGEN no aparece", () => {
     const v = render(createElement(PanelPropuestas, { decision: decision({ familia: "imagen" }), onCerrar: () => undefined }))
