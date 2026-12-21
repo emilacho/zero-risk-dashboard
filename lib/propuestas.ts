@@ -77,12 +77,15 @@ export const CALIDADES_QUE_SE_MUESTRAN = ["720p", "1080p"] as const
 export const FORMATOS_QUE_SE_MUESTRAN = ["9:16", "4:5", "1:1"] as const
 export type CalidadDelVideo = (typeof CALIDADES_QUE_SE_MUESTRAN)[number]
 export type FormatoDeLaPieza = (typeof FORMATOS_QUE_SE_MUESTRAN)[number]
-export interface EleccionDeCalidad { calidades: CalidadDelVideo[]; formatos: FormatoDeLaPieza[] }
+/** `no_alcanzan` (Lenovo 00:32Z): las calidades que el tope de esta pieza no cubre; el botón lo muestra y no se puede elegir */
+export interface EleccionDeCalidad { calidades: CalidadDelVideo[]; formatos: FormatoDeLaPieza[]; no_alcanzan: CalidadDelVideo[] }
 export function leerEleccionDeCalidad(v: unknown): EleccionDeCalidad | null {
   const e = obj(v)
   const calidades = (Array.isArray(e.calidades) ? e.calidades : []).filter((x): x is CalidadDelVideo => (CALIDADES_QUE_SE_MUESTRAN as readonly unknown[]).includes(x))
   const formatos = (Array.isArray(e.formatos) ? e.formatos : []).filter((x): x is FormatoDeLaPieza => (FORMATOS_QUE_SE_MUESTRAN as readonly unknown[]).includes(x))
-  return calidades.length && formatos.length ? { calidades: [...new Set(calidades)], formatos: [...new Set(formatos)] } : null
+  const unicas = [...new Set(calidades)]
+  const no_alcanzan = (Array.isArray(e.no_alcanzan) ? e.no_alcanzan : []).filter((x): x is CalidadDelVideo => (unicas as unknown[]).includes(x))
+  return unicas.length && formatos.length ? { calidades: unicas, formatos: [...new Set(formatos)], no_alcanzan: [...new Set(no_alcanzan)] } : null
 }
 
 /** lo que el dueño escribe al pedir cambios (la puerta de la plataforma: 1 a 2.000) */

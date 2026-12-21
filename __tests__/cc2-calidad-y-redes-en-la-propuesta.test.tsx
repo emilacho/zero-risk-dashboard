@@ -16,7 +16,7 @@ afterEach(cleanup)
 const ENCARGO = "6f1c2a90-3b7e-4d1a-9c55-0e2b7d4a8f11"
 const plano = (n: number) => ({ n, desde: (n - 1) * 4, hasta: n * 4, rol: "captar", dice: null, se_ve: `plano ${n}`, texto_en_pantalla: null, producto: null, imagen_url: null })
 const prop = (id: string) => ({ id, nombre: `Propuesta ${id}`, concepto: "c", segundos: 10, red: "Instagram", objetivo: "o", por_que: "p", video_url: null, costo: { borrador_usd: null, final_usd: null }, planos: [plano(1), plano(2)] })
-const ELIGE = { calidades: ["720p", "1080p"], formatos: ["9:16", "4:5", "1:1"] }
+const ELIGE = { calidades: ["720p", "1080p"], formatos: ["9:16", "4:5", "1:1"], no_alcanzan: [] as string[] }
 const fila = (extra: Record<string, unknown> = {}) => ({
   id: ENCARGO, tipo: "propuestas", fuente: "oficina_turnos", client_id: "b7c9e2d4-1a3f-4e8b-9d6c-5f0a2b3c4d5e", cliente: "Clínica", titulo: "Propuestas del video: elige una",
   desde: "2026-12-22T00:30:00Z", vence: null, decidir: { ruta: null, accion: "propuestas-aprobar" }, detiene: true,
@@ -36,7 +36,10 @@ const redBtn = (v: ReturnType<typeof render>, r: string) => v.container.querySel
 describe("el dato: lo que la plataforma deja elegir", () => {
   it("🔴 solo calidades y formatos conocidos, sin repetir; sin alguno de los dos, null", () => {
     expect(leerEleccionDeCalidad(ELIGE)).toEqual(ELIGE)
-    expect(leerEleccionDeCalidad({ calidades: ["720p", "1080p_escalado", "4k", "720p"], formatos: ["9:16", "16:9"] })).toEqual({ calidades: ["720p"], formatos: ["9:16"] })
+    expect(leerEleccionDeCalidad({ calidades: ["720p", "1080p_escalado", "4k", "720p"], formatos: ["9:16", "16:9"] })).toEqual({ calidades: ["720p"], formatos: ["9:16"], no_alcanzan: [] })
+    // la que no alcanza solo cuenta si está entre las que se ofrecen; sin el dato, ninguna
+    expect(leerEleccionDeCalidad({ ...ELIGE, no_alcanzan: ["1080p", "4k", "1080p"] })!.no_alcanzan).toEqual(["1080p"])
+    expect(leerEleccionDeCalidad({ calidades: ["720p", "1080p"], formatos: ["9:16"] })!.no_alcanzan).toEqual([])
     for (const x of [undefined, null, {}, { calidades: ["720p"] }, { formatos: ["9:16"] }, { calidades: [], formatos: ["9:16"] }, "sí"]) expect(leerEleccionDeCalidad(x), JSON.stringify(x)).toBeNull()
   })
   it("🔴 la tarjeta lo lleva en video; en imagen, nunca", () => {
@@ -88,8 +91,21 @@ describe("la tarjeta", () => {
     fireEvent.click(redBtn(v, "1:1")!)
     expect(redBtn(v, "9:16")!.disabled).toBe(false)
   })
+  it("🔴 Lenovo 00:32Z · el tope de la campaña no cubre 1080p: el botón lo dice y no se puede elegir; 720p sí, y se aprueba en 720p", async () => {
+    const f = ok()
+    const v = render(createElement(PanelPropuestas, { decision: decision({ elige_calidad: { ...ELIGE, no_alcanzan: ["1080p"] } }), onCerrar: () => undefined, fetchImpl: f as never }))
+    elegir(v, "P1")
+    const b = calidadBtn(v, "1080p")!
+    expect(b.hasAttribute("data-no-alcanza")).toBe(true)
+    expect(b.disabled).toBe(true)
+    expect(b.textContent).toContain("no alcanza el tope de la campaña")
+    expect(calidadBtn(v, "720p")!.hasAttribute("data-no-alcanza")).toBe(false)
+    expect(calidadBtn(v, "720p")!.disabled).toBe(false)
+    fireEvent.click(b)
+    expect((await aprobar(v, f)).calidad).toBe("720p")
+  })
   it("🔴 solo se muestran los que la plataforma ofrece", () => {
-    const v = render(createElement(PanelPropuestas, { decision: decision({ elige_calidad: { calidades: ["720p"], formatos: ["9:16", "1:1"] } }), onCerrar: () => undefined }))
+    const v = render(createElement(PanelPropuestas, { decision: decision({ elige_calidad: { calidades: ["720p"], formatos: ["9:16", "1:1"], no_alcanzan: [] } }), onCerrar: () => undefined }))
     elegir(v, "P1")
     expect(calidadBtn(v, "1080p")).toBeNull()
     expect(redBtn(v, "4:5")).toBeNull()

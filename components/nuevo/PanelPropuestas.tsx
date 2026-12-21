@@ -111,12 +111,15 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
             <div data-calidad className="mb-4 flex flex-col items-center gap-2">
               <Rotulo className="text-center">Calidad del video</Rotulo>
               <div role="radiogroup" aria-label="Calidad del video" className="flex gap-2">
-                {op.map((o) => (
-                  <button key={o.v} type="button" role="radio" aria-checked={calidad === o.v} data-opcion-calidad={o.v} disabled={!!enviando} onClick={() => setCalidad(o.v)}
-                    className={`flex flex-col items-center rounded-control border px-3 py-2 text-boton font-medio ${calidad === o.v ? "border-linea-oro bg-grafito-2 text-oro" : "border-linea text-gris hover:border-linea-oro"}`}>
-                    <span>{o.t}</span><span className="num text-dato font-normal">{o.c}</span>
-                  </button>
-                ))}
+                {op.map((o) => {
+                  const noAlcanza = eligeCalidad.no_alcanzan.includes(o.v)
+                  return (
+                    <button key={o.v} type="button" role="radio" aria-checked={calidad === o.v} data-opcion-calidad={o.v} {...(noAlcanza ? { "data-no-alcanza": "" } : {})} disabled={!!enviando || noAlcanza} onClick={() => setCalidad(o.v)}
+                      className={`flex flex-col items-center rounded-control border px-3 py-2 text-boton font-medio ${calidad === o.v ? "border-linea-oro bg-grafito-2 text-oro" : "border-linea text-gris hover:border-linea-oro"} ${noAlcanza ? "opacity-50" : ""}`}>
+                      <span>{o.t}</span><span className="num text-dato font-normal">{noAlcanza ? "no alcanza el tope de la campaña" : o.c}</span>
+                    </button>
+                  )
+                })}
               </div>
               <p data-calidad-que className="text-center text-dato text-gris">{calidad === "720p"
                 ? "El proveedor filma cada plano en 720p, como hoy."
