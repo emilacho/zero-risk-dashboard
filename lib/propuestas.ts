@@ -68,6 +68,21 @@ export interface Propuestas {
   /** 17-nov · de qué es la pieza: video o imagen (en imagen, `clase` dice si es kit, carrusel o post; null = no se dijo) */
   familia: FamiliaDePropuestas
   clase: ClaseDeImagen | null
+  /** 22-dic · (c) boceto aprobado por Emilio 20:52Z · lo que la plataforma deja elegir al aprobar; null = no lo ofrece (no se muestran los botones) */
+  elige_calidad: EleccionDeCalidad | null
+}
+
+/** 22-dic · (c) · solo lo que la pantalla sabe mostrar: una calidad o un formato desconocido no se ofrece */
+export const CALIDADES_QUE_SE_MUESTRAN = ["720p", "1080p"] as const
+export const FORMATOS_QUE_SE_MUESTRAN = ["9:16", "4:5", "1:1"] as const
+export type CalidadDelVideo = (typeof CALIDADES_QUE_SE_MUESTRAN)[number]
+export type FormatoDeLaPieza = (typeof FORMATOS_QUE_SE_MUESTRAN)[number]
+export interface EleccionDeCalidad { calidades: CalidadDelVideo[]; formatos: FormatoDeLaPieza[] }
+export function leerEleccionDeCalidad(v: unknown): EleccionDeCalidad | null {
+  const e = obj(v)
+  const calidades = (Array.isArray(e.calidades) ? e.calidades : []).filter((x): x is CalidadDelVideo => (CALIDADES_QUE_SE_MUESTRAN as readonly unknown[]).includes(x))
+  const formatos = (Array.isArray(e.formatos) ? e.formatos : []).filter((x): x is FormatoDeLaPieza => (FORMATOS_QUE_SE_MUESTRAN as readonly unknown[]).includes(x))
+  return calidades.length && formatos.length ? { calidades: [...new Set(calidades)], formatos: [...new Set(formatos)] } : null
 }
 
 /** lo que el dueño escribe al pedir cambios (la puerta de la plataforma: 1 a 2.000) */
@@ -159,6 +174,7 @@ export function leerPropuestas(v: unknown): Propuestas | null {
     // 17-nov · imagen: solo con `familia: 'imagen'` explícito; cualquier otra cosa (o nada) es video, como hasta hoy
     familia: p.familia === "imagen" ? "imagen" : "video",
     clase: p.familia === "imagen" && CLASES_DE_IMAGEN.includes(p.clase as ClaseDeImagen) ? (p.clase as ClaseDeImagen) : null,
+    elige_calidad: p.familia === "imagen" ? null : leerEleccionDeCalidad(p.elige_calidad),
   }
 }
 
@@ -224,7 +240,7 @@ const MOTIVO: Record<string, { texto: string; recargar: boolean }> = {
 
 export async function contestarPropuestas(
   accion: "propuestas-aprobar" | "propuestas-cambios",
-  cuerpo: { encargo_id: string; ronda: number; propuesta_id?: string; observaciones?: string; /** 30-nov · solo video: el dueño elige si lleva texto animado */ texto_animado?: boolean; /** 10-dic · botón «Subtítulos» (boceto aprobado por Emilio 18:34Z) · solo video: el dueño elige si lleva subtítulos */ subtitulos?: boolean; /** 01-dic · M16 C2 · solo si la propuesta trae ensayo: el clip lleva el ensayo 3D gris (cuesta más) */ ensayo_3d?: boolean },
+  cuerpo: { encargo_id: string; ronda: number; propuesta_id?: string; observaciones?: string; /** 30-nov · solo video: el dueño elige si lleva texto animado */ texto_animado?: boolean; /** 22-dic · (c) · solo si la tarjeta lo ofrece */ calidad?: CalidadDelVideo; formatos?: FormatoDeLaPieza[]; /** 10-dic · botón «Subtítulos» (boceto aprobado por Emilio 18:34Z) · solo video: el dueño elige si lleva subtítulos */ subtitulos?: boolean; /** 01-dic · M16 C2 · solo si la propuesta trae ensayo: el clip lleva el ensayo 3D gris (cuesta más) */ ensayo_3d?: boolean },
   fetchImpl: typeof fetch = fetch,
 ): Promise<ResultadoDePropuestas> {
   try {

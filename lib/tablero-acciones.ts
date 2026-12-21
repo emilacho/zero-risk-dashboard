@@ -9,6 +9,7 @@ import { TOPE_DEL_TEXTO_DEL_DUENO } from "@/lib/tope-del-texto"
 import { vaciarCache } from "@/lib/cache-corta"
 import { TOPE_DEL_TEXTO_DEL_MANUAL } from "@/lib/manual"
 import { validarCrear } from "@/lib/crear-campana"
+import { CALIDADES_QUE_SE_MUESTRAN, FORMATOS_QUE_SE_MUESTRAN } from "@/lib/propuestas"
 
 export type NombreDeAccion =
   | "rehacer-pieza"
@@ -85,7 +86,11 @@ export const ACCIONES: Record<NombreDeAccion, DefinicionDeAccion> = {
       // 01-dic · M16 C2 · el ensayo 3D gris en el clip (solo verdadero o falso; sin el dato, no)
       const e3 = c.ensayo_3d
       if (e3 !== undefined && typeof e3 !== "boolean") return mal("la opción de ensayo 3D no se entendió")
-      return !id ? mal("falta el encargo") : !ronda ? mal("falta la ronda") : !PROPUESTA_ID.test(p) ? mal("falta la propuesta elegida") : { ok: true, cuerpo: { encargo_id: id, ronda, propuesta_id: p, ...(typeof ta === "boolean" ? { texto_animado: ta } : {}), ...(typeof sub === "boolean" ? { subtitulos: sub } : {}), ...(typeof e3 === "boolean" ? { ensayo_3d: e3 } : {}) } }
+      // 22-dic · (c) · calidad y formatos (boceto aprobado por Emilio 20:52Z): solo los que la plataforma fabrica; lo raro se rechaza aquí
+      const cal = c.calidad, fmt = c.formatos
+      if (cal !== undefined && !(CALIDADES_QUE_SE_MUESTRAN as readonly unknown[]).includes(cal)) return mal("la calidad del video no se entendió")
+      if (fmt !== undefined && !(Array.isArray(fmt) && fmt.length > 0 && new Set(fmt).size === fmt.length && fmt.every((x) => (FORMATOS_QUE_SE_MUESTRAN as readonly unknown[]).includes(x)))) return mal("los formatos de la pieza no se entendieron")
+      return !id ? mal("falta el encargo") : !ronda ? mal("falta la ronda") : !PROPUESTA_ID.test(p) ? mal("falta la propuesta elegida") : { ok: true, cuerpo: { encargo_id: id, ronda, propuesta_id: p, ...(typeof ta === "boolean" ? { texto_animado: ta } : {}), ...(typeof sub === "boolean" ? { subtitulos: sub } : {}), ...(typeof e3 === "boolean" ? { ensayo_3d: e3 } : {}), ...(cal !== undefined ? { calidad: cal } : {}), ...(fmt !== undefined ? { formatos: fmt } : {}) } }
     },
   },
   "propuestas-cambios": {
