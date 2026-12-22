@@ -84,6 +84,13 @@ describe("la tarjeta", () => {
     const body = await aprobar(v, f)
     expect(body).toMatchObject({ propuesta_id: "P2", calidad: "1080p", formatos: ["9:16", "4:5"] })
   })
+  // CC6 00:19Z · el costo de cada calidad con SU cifra medida (720p ≈ 0,2647/s · 1080p ≈ 0,6518/s, 18-nov): la propuesta dura 10 s
+  it("🔴 cada botón muestra el costo del video con la cifra de su calidad", () => {
+    const v = render(createElement(PanelPropuestas, { decision: decision({ elige_calidad: ELIGE }), onCerrar: () => undefined }))
+    elegir(v, "P1")
+    expect(calidadBtn(v, "720p")!.textContent).toContain("≈ US$ 2,65")
+    expect(calidadBtn(v, "1080p")!.textContent).toContain("≈ US$ 6,52")
+  })
   it("🔴 el último formato no se puede quitar (la pieza sale al menos en uno)", () => {
     const v = render(createElement(PanelPropuestas, { decision: decision({ elige_calidad: ELIGE }), onCerrar: () => undefined }))
     elegir(v, "P1")
