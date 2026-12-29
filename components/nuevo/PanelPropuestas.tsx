@@ -5,7 +5,7 @@ import { Acciones, Aviso, BOTON_PRINCIPAL, BOTON_SECUNDARIO, PanelBase, Rotulo }
 import { ConNombres, SinDato } from "@/components/nuevo/FichaDeDecision"
 import { NOMBRE_DEL_VERBO, NOMBRE_MIENTRAS_SALE } from "@/lib/ficha-de-decision"
 import type { Decision } from "@/lib/direccion-decisiones"
-import { TOPE_OBSERVACIONES, claseLegible, contestarPropuestas, dolares, efectoLegible, nombreDeLaLamina, rolLegible, textosDeLaPublicacion, tramo, type ClaseDeImagen, type PlanoDePropuesta, type PropuestaDeVideo, type Propuestas, type ResultadoDePropuestas } from "@/lib/propuestas"
+import { TOPE_OBSERVACIONES, claseLegible, contestarPropuestas, dolares, efectoLegible, nombreDeLaLamina, rolLegible, textosDeLaPublicacion, tramo, type CalidadDelVideo, type ClaseDeImagen, type FormatoDeLaPieza, type PlanoDePropuesta, type PropuestaDeVideo, type Propuestas, type ResultadoDePropuestas } from "@/lib/propuestas"
 
 /**
  * PROPUESTAS (Sprint 2 · boceto aprobado por Emilio 16-nov 22:23 · `raw/evidencia/2026-11-16-sprint2-tarjeta-propuestas/`).
@@ -42,6 +42,11 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
   const [subtitulos, setSubtitulos] = useState(false)
   // 01-dic · M16 C2 · el ensayo 3D gris en el clip: solo si la elegida lo trae; por omisión, sin (encarece el clip)
   const [ensayo3d, setEnsayo3d] = useState(false)
+  // 22-dic · (c) boceto aprobado por Emilio 20:52Z · calidad y formatos: solo si la plataforma los ofrece (`elige_calidad`); por omisión, lo de hoy (720p, 9:16).
+  //   Lenovo 00:12Z (2): sin «1080p escalado» hasta que exista el escalador
+  const [calidad, setCalidad] = useState<CalidadDelVideo>("720p")
+  const [formatos, setFormatos] = useState<FormatoDeLaPieza[]>(["9:16"])
+  const eligeCalidad = p.familia !== "imagen" ? p.elige_calidad : null
   const [resultado, setResultado] = useState<ResultadoDePropuestas | null>(null)
   const sinVueltas = p.quedan_vueltas === 0
   const laElegida = p.lista.find((x) => x.id === elegida) ?? null
@@ -51,7 +56,7 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
     setEnviando(v); setResultado(null)
     try {
       const r = v === "aprobar"
-        ? await contestarPropuestas("propuestas-aprobar", { encargo_id: p.encargo_id, ronda: p.ronda, propuesta_id: elegida!, ...(p.familia !== "imagen" ? { texto_animado: textoAnimado, subtitulos } : {}), ...(conEnsayo ? { ensayo_3d: ensayo3d } : {}) }, fetchImpl)
+        ? await contestarPropuestas("propuestas-aprobar", { encargo_id: p.encargo_id, ronda: p.ronda, propuesta_id: elegida!, ...(p.familia !== "imagen" ? { texto_animado: textoAnimado, subtitulos, ...(eligeCalidad ? { calidad, formatos } : {}) } : {}), ...(conEnsayo ? { ensayo_3d: ensayo3d } : {}) }, fetchImpl)
         : await contestarPropuestas("propuestas-cambios", { encargo_id: p.encargo_id, ronda: p.ronda, observaciones: texto.trim() }, fetchImpl)
       setResultado(r)
     } finally { setEnviando(null) }
@@ -92,6 +97,56 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
               placeholder="Qué debe cambiar la mesa (de una propuesta o de todas)…"
               className="mt-2 block w-full resize-y rounded-control border border-linea bg-carbon px-4 py-3 text-cuerpo text-hueso placeholder:text-gris focus:border-linea-oro focus:outline-none" />
           </label>
+        )}
+        {eligeCalidad && laElegida && !observando && (() => {
+          // costo del video de la elegida por segundo: 720p medido ≈ 0,2647/s · 1080p medido ≈ 0,6518/s (18-nov)
+          const s = laElegida.segundos ?? 0
+          const usd = (n: number) => `US$ ${n.toFixed(2).replace(".", ",")}`
+          const todas = [
+            { v: "720p" as const, t: "720p · como sale hoy", c: `≈ ${usd(s * 0.2647)}` },
+            { v: "1080p" as const, t: "1080p · pedido directo", c: `≈ ${usd(s * 0.6518)}` },
+          ]
+          const op = todas.filter((o) => eligeCalidad.calidades.includes(o.v))
+          return (
+            <div data-calidad className="mb-4 flex flex-col items-center gap-2">
+              <Rotulo className="text-center">Calidad del video</Rotulo>
+              <div role="radiogroup" aria-label="Calidad del video" className="flex gap-2">
+                {op.map((o) => {
+                  const noAlcanza = eligeCalidad.no_alcanzan.includes(o.v)
+                  return (
+                    <button key={o.v} type="button" role="radio" aria-checked={calidad === o.v} data-opcion-calidad={o.v} {...(noAlcanza ? { "data-no-alcanza": "" } : {})} disabled={!!enviando || noAlcanza} onClick={() => setCalidad(o.v)}
+                      className={`flex flex-col items-center rounded-control border px-3 py-2 text-boton font-medio ${calidad === o.v ? "border-linea-oro bg-grafito-2 text-oro" : "border-linea text-gris hover:border-linea-oro"} ${noAlcanza ? "opacity-50" : ""}`}>
+                      <span>{o.t}</span><span className="num text-dato font-normal">{noAlcanza ? "no alcanza el tope de la campaña" : o.c}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p data-calidad-que className="text-center text-dato text-gris">{calidad === "720p"
+                ? "El proveedor filma cada plano en 720p, como hoy."
+                : "El proveedor filma cada plano en 1080p: más nítido y más del doble de caro."}</p>
+              <p className="text-center text-dato text-gris">Costo estimado del video de «{laElegida.nombre}» ({s} s), sin el resto del encargo.</p>
+            </div>
+          )
+        })()}
+        {eligeCalidad && laElegida && !observando && (
+          <div data-redes className="mb-4 flex flex-col items-center gap-2">
+            <Rotulo className="text-center">Redes de la pieza</Rotulo>
+            <div role="group" aria-label="Redes de la pieza" className="flex gap-2">
+              {([["9:16", "Reels · TikTok · Shorts", "9:16"], ["4:5", "Feed", "4:5"], ["1:1", "Feed", "1:1"]] as const).filter(([v]) => eligeCalidad.formatos.includes(v)).map(([v, t, f]) => {
+                const on = formatos.includes(v)
+                return (
+                  <button key={v} type="button" role="checkbox" aria-checked={on} data-opcion-red={v} disabled={!!enviando || (on && formatos.length === 1)}
+                    onClick={() => setFormatos(on ? formatos.filter((x) => x !== v) : [...formatos, v])}
+                    className={`flex flex-col items-center rounded-control border px-3 py-2 text-boton font-medio ${on ? "border-linea-oro bg-grafito-2 text-oro" : "border-linea text-gris hover:border-linea-oro"}`}>
+                    <span>{t}</span><span className="num text-dato font-normal">{f}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <p data-redes-que className="text-center text-dato text-gris">{formatos.length === 1
+              ? "Sale en un solo formato, el de la propuesta."
+              : "El mismo video se recorta a cada formato, sin costo extra. Al recortar se pierde algo de arriba y de abajo del cuadro."}</p>
+          </div>
         )}
         {p.familia !== "imagen" && laElegida && !observando && (
           <div data-texto-animado className="mb-4 flex flex-col items-center gap-2">
@@ -138,7 +193,7 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
         <p data-que-pasa className="mb-1 text-center text-dato text-gris">{observando
           ? "Pedir cambios devuelve tus observaciones a la mesa: corrige el borrador y vuelve a presentar las propuestas."
           : laElegida
-            ? <>Aprobar fabrica <span className="text-hueso">«{laElegida.nombre}»</span> en máxima calidad{p.familia !== "imagen" ? (textoAnimado ? ", con texto animado" : ", sin texto animado") + (subtitulos ? ", con subtítulos" : ", sin subtítulos") : ""}{conEnsayo ? (ensayo3d ? " y con ensayo 3D," : " y sin ensayo 3D,") : p.familia !== "imagen" ? "," : ""} y el resto corre solo.{sinVueltas ? "" : " Pedir cambios devuelve tus observaciones a la mesa."}</>
+            ? <>Aprobar fabrica <span className="text-hueso">«{laElegida.nombre}»</span> {p.familia !== "imagen" ? (eligeCalidad ? (calidad === "720p" ? "en 720p" : "en 1080p directo") + ` para ${formatos.join(", ")}` : "en máxima calidad") : "en máxima calidad"}{p.familia !== "imagen" ? (textoAnimado ? ", con texto animado" : ", sin texto animado") + (subtitulos ? ", con subtítulos" : ", sin subtítulos") : ""}{conEnsayo ? (ensayo3d ? " y con ensayo 3D," : " y sin ensayo 3D,") : p.familia !== "imagen" ? "," : ""} y el resto corre solo.{sinVueltas ? "" : " Pedir cambios devuelve tus observaciones a la mesa."}</>
             : "Elige una propuesta para aprobarla."}</p>
         {sinVueltas && <p data-sin-vueltas className="text-center text-dato text-gris">Ya no quedan rondas de cambios: elige una y apruébala.</p>}
         <Acciones>
