@@ -71,6 +71,10 @@ describe("la miniatura «Ensayo 3D» junto a la imagen clave", () => {
   it("en IMAGEN no hay gris", () => {
     const v = render(createElement(PanelPropuestas, { decision: decision(CON_GRIS, { familia: "imagen", clase: "carrusel" }), onCerrar: () => undefined }))
     expect(v.container.querySelector("[data-gris]")).toBeNull()
+    // 30-dic · CC6 s14: el gris tampoco entra como lámina vacía; son las 3 láminas de los planos, cada una con su imagen
+    const t = tarjeta(v, "P1")
+    expect([...t.querySelectorAll("[data-lamina]")].map((l) => l.getAttribute("data-lamina"))).toEqual(["1", "2", "3"])
+    expect(t.querySelector("[data-cuadro-vacio]")).toBeNull()
   })
 })
 
