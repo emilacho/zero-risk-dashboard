@@ -35,13 +35,11 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
   const [elegida, setElegida] = useState<string | null>(elegidaInicial)
   const [observando, setObservando] = useState(observandoInicial)
   const [texto, setTexto] = useState(textoInicial)
-  const [enviando, setEnviando] = useState<"aprobar" | "pedir_cambios" | null>(null)
+  const [enviando, setEnviando] = useState<"aprobar" | "aprobar_con_ensayo" | "pedir_cambios" | null>(null)
   // 30-nov · decisión de Emilio: el texto animado se elige en cada propuesta al aprobar (por omisión, sin: como sale hoy)
   const [textoAnimado, setTextoAnimado] = useState(false)
   // 10-dic · botón «Subtítulos» (boceto aprobado por Emilio 18:34Z): el dueño elige en cada pieza si lleva subtítulos (por omisión, sin)
   const [subtitulos, setSubtitulos] = useState(false)
-  // 01-dic · M16 C2 · el ensayo 3D gris en el clip: solo si la elegida lo trae; por omisión, sin (encarece el clip)
-  const [ensayo3d, setEnsayo3d] = useState(false)
   // 22-dic · (c) boceto aprobado por Emilio 20:52Z · calidad y formatos: solo si la plataforma los ofrece (`elige_calidad`); por omisión, lo de hoy (720p, 9:16).
   //   Lenovo 00:12Z (2): sin «1080p escalado» hasta que exista el escalador
   const [calidad, setCalidad] = useState<CalidadDelVideo>("720p")
@@ -52,11 +50,13 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
   const laElegida = p.lista.find((x) => x.id === elegida) ?? null
   const conEnsayo = p.familia !== "imagen" && !!laElegida?.ensayo
 
-  const mandar = async (v: "aprobar" | "pedir_cambios") => {
+  // 29-dic · M16 (C) · boceto aprobado por Emilio 22:11 (`muestra-para-emilio/tarjeta.png`): con ensayo, dos botones de aprobar en vez de «Sin / Con»;
+  //   «Aprobar» manda los clips sin el gris y «Aprobar con ensayo 3D», con él (encarece el clip: el aviso lo dice)
+  const mandar = async (v: "aprobar" | "aprobar_con_ensayo" | "pedir_cambios") => {
     setEnviando(v); setResultado(null)
     try {
-      const r = v === "aprobar"
-        ? await contestarPropuestas("propuestas-aprobar", { encargo_id: p.encargo_id, ronda: p.ronda, propuesta_id: elegida!, ...(p.familia !== "imagen" ? { texto_animado: textoAnimado, subtitulos, ...(eligeCalidad ? { calidad, formatos } : {}) } : {}), ...(conEnsayo ? { ensayo_3d: ensayo3d } : {}) }, fetchImpl)
+      const r = v !== "pedir_cambios"
+        ? await contestarPropuestas("propuestas-aprobar", { encargo_id: p.encargo_id, ronda: p.ronda, propuesta_id: elegida!, ...(p.familia !== "imagen" ? { texto_animado: textoAnimado, subtitulos, ...(eligeCalidad ? { calidad, formatos } : {}) } : {}), ...(conEnsayo ? { ensayo_3d: v === "aprobar_con_ensayo" } : {}) }, fetchImpl)
         : await contestarPropuestas("propuestas-cambios", { encargo_id: p.encargo_id, ronda: p.ronda, observaciones: texto.trim() }, fetchImpl)
       setResultado(r)
     } finally { setEnviando(null) }
@@ -177,40 +177,40 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
           </div>
         )}
         {conEnsayo && !observando && (
-          <div data-ensayo-3d className="mb-4 flex flex-col items-center gap-2">
-            <Rotulo className="text-center">Ensayo 3D en el clip</Rotulo>
-            <div role="radiogroup" aria-label="Ensayo 3D en el clip" className="flex gap-2">
-              {([[false, "Sin ensayo 3D"], [true, "Con ensayo 3D"]] as const).map(([v, t]) => (
-                <button key={t} type="button" role="radio" aria-checked={ensayo3d === v} data-opcion={v ? "con" : "sin"} disabled={!!enviando} onClick={() => setEnsayo3d(v)}
-                  className={`rounded-control border px-3 py-2 text-boton font-medio ${ensayo3d === v ? "border-linea-oro bg-grafito-2 text-oro" : "border-linea text-gris hover:border-linea-oro"}`}>{t}</button>
-              ))}
-            </div>
-            <p data-ensayo-3d-que className="text-center text-dato text-gris">{ensayo3d
-              ? laElegida!.ensayo!.aviso
-              : "Los clips salen sin el ensayo gris: el modelo decide la cámara y la puesta solo con el guion."}</p>
-          </div>
+          <p data-ensayo-3d-aviso className="mb-4 rounded-control border border-linea bg-grafito-2 px-4 py-3 text-dato text-hueso">{laElegida!.ensayo!.aviso}</p>
         )}
         <p data-que-pasa className="mb-1 text-center text-dato text-gris">{observando
           ? "Pedir cambios devuelve tus observaciones a la mesa: corrige el borrador y vuelve a presentar las propuestas."
           : laElegida
-            ? <>Aprobar fabrica <span className="text-hueso">«{laElegida.nombre}»</span> {p.familia !== "imagen" ? (eligeCalidad ? (calidad === "720p" ? "en 720p" : "en 1080p directo") + ` para ${formatos.join(", ")}` : "en máxima calidad") : "en máxima calidad"}{p.familia !== "imagen" ? (textoAnimado ? ", con texto animado" : ", sin texto animado") + (subtitulos ? ", con subtítulos" : ", sin subtítulos") : ""}{conEnsayo ? (ensayo3d ? " y con ensayo 3D," : " y sin ensayo 3D,") : p.familia !== "imagen" ? "," : ""} y el resto corre solo.{sinVueltas ? "" : " Pedir cambios devuelve tus observaciones a la mesa."}</>
+            ? <>Aprobar fabrica <span className="text-hueso">«{laElegida.nombre}»</span> {p.familia !== "imagen" ? (eligeCalidad ? (calidad === "720p" ? "en 720p" : "en 1080p directo") + ` para ${formatos.join(", ")}` : "en máxima calidad") : "en máxima calidad"}{p.familia !== "imagen" ? (textoAnimado ? ", con texto animado" : ", sin texto animado") + (subtitulos ? ", con subtítulos" : ", sin subtítulos") : ""}{conEnsayo ? "; con «Aprobar con ensayo 3D», los clips llevan el video gris," : p.familia !== "imagen" ? "," : ""} y el resto corre solo.{sinVueltas ? "" : " Pedir cambios devuelve tus observaciones a la mesa."}</>
             : "Elige una propuesta para aprobarla."}</p>
         {sinVueltas && <p data-sin-vueltas className="text-center text-dato text-gris">Ya no quedan rondas de cambios: elige una y apruébala.</p>}
-        <Acciones>
-          {observando && <button type="button" data-volver disabled={!!enviando} onClick={() => setObservando(false)} className={`${BOTON_SECUNDARIO} whitespace-nowrap`}>Volver</button>}
-          {!sinVueltas && (
-            <button type="button" data-verbo="pedir_cambios" data-tablero-accion="propuestas-cambios" disabled={!!enviando || (observando && !texto.trim())} aria-busy={enviando === "pedir_cambios" || undefined}
-              onClick={() => (observando ? void mandar("pedir_cambios") : setObservando(true))} className={`${BOTON_SECUNDARIO} whitespace-nowrap`}>
+        {(() => {
+          // con ensayo son 3 en la fila (columnas del mismo ancho): en el celular, el texto baja de línea en vez de pisar al botón de al lado
+          const tres = conEnsayo && !observando
+          const corte = tres ? "min-w-0 py-2 leading-tight" : "whitespace-nowrap"
+          const volver = observando && <button key="volver" type="button" data-volver disabled={!!enviando} onClick={() => setObservando(false)} className={`${BOTON_SECUNDARIO} ${corte}`}>Volver</button>
+          const pedir = !sinVueltas && (
+            <button key="pedir" type="button" data-verbo="pedir_cambios" data-tablero-accion="propuestas-cambios" disabled={!!enviando || (observando && !texto.trim())} aria-busy={enviando === "pedir_cambios" || undefined}
+              onClick={() => (observando ? void mandar("pedir_cambios") : setObservando(true))} className={`${BOTON_SECUNDARIO} ${corte}`}>
               {enviando === "pedir_cambios" ? NOMBRE_MIENTRAS_SALE.pedir_cambios : NOMBRE_DEL_VERBO.pedir_cambios}
             </button>
-          )}
-          {!observando && (
-            <button type="button" data-verbo="aprobar" data-tablero-accion="propuestas-aprobar" disabled={!!enviando || !laElegida} aria-busy={enviando === "aprobar" || undefined}
-              onClick={() => void mandar("aprobar")} className={`${BOTON_PRINCIPAL} whitespace-nowrap`}>
+          )
+          const aprobar = !observando && (
+            <button key="aprobar" type="button" data-verbo="aprobar" data-tablero-accion="propuestas-aprobar" disabled={!!enviando || !laElegida} aria-busy={enviando === "aprobar" || undefined}
+              onClick={() => void mandar("aprobar")} className={`${BOTON_PRINCIPAL} ${corte}`}>
               {enviando === "aprobar" ? NOMBRE_MIENTRAS_SALE.aprobar : NOMBRE_DEL_VERBO.aprobar}
             </button>
-          )}
-        </Acciones>
+          )
+          // con ensayo, el orden del boceto aprobado: Aprobar · Aprobar con ensayo 3D · Pedir cambios
+          const conGris = tres && (
+            <button key="con-gris" type="button" data-verbo="aprobar" data-con-ensayo-3d data-tablero-accion="propuestas-aprobar" disabled={!!enviando} aria-busy={enviando === "aprobar_con_ensayo" || undefined}
+              onClick={() => void mandar("aprobar_con_ensayo")} className={`${BOTON_SECUNDARIO} ${corte}`}>
+              {enviando === "aprobar_con_ensayo" ? NOMBRE_MIENTRAS_SALE.aprobar : `${NOMBRE_DEL_VERBO.aprobar} con ensayo 3D`}
+            </button>
+          )
+          return <Acciones>{conGris ? [aprobar, conGris, pedir] : [volver, pedir, aprobar]}</Acciones>
+        })()}
         {resultado && !resultado.ok && (
           <div data-no-salio role="status">
             <Aviso rotulo="No salió">{resultado.motivo}</Aviso>
@@ -226,9 +226,19 @@ export function PanelPropuestas({ decision, onCerrar, fetchImpl = fetch, elegida
 export const CUADROS_A_LO_ANCHO = 4
 
 /** 17-nov (GO Lenovo «volver al boceto») · cada cuadro del guion es una celda: un plano de video que dura más de 3 s da varios cuadros, que se leen como ese plano */
-type Celda = { p: PlanoDePropuesta; src: string | null; i: number; de: number }
+type Celda = { p: PlanoDePropuesta; src: string | null; i: number; de: number; /** 29-dic · M16 (C) · la celda es el video gris del plano (va junto a su imagen clave) */ gris?: string }
 export function celdasDelGuion(planos: PlanoDePropuesta[]): Celda[] {
   return planos.flatMap<Celda>((p) => (p.imagenes.length ? p.imagenes.map((src, i) => ({ p, src, i, de: p.imagenes.length })) : [{ p, src: null, i: 0, de: 1 }]))
+}
+
+/** 29-dic · M16 (C) · boceto aprobado por Emilio 22:11: el video gris de un plano va junto a su imagen clave, en la celda que sigue a la primera del plano.
+ *  Un plano sin gris queda igual; un video de un plano que no está, no se dibuja */
+export function celdasConElGris(celdas: Celda[], videos: ReadonlyArray<{ n: number; url: string }> = []): Celda[] {
+  if (!videos.length) return celdas
+  return celdas.flatMap((c) => {
+    const v = c.i === 0 ? videos.find((y) => y.n === c.p.n) : undefined
+    return v ? [c, { p: c.p, src: null, i: 0, de: c.de, gris: v.url }] : [c]
+  })
 }
 
 /** dónde empieza la ventana de 4 al pasar con la flecha: nunca más allá del final (la última ventana muestra los 4 últimos) ni antes del principio */
@@ -298,7 +308,7 @@ function Tarjeta({ x, k, total, elegida, alElegir, apagada, imagen = false, clas
 
 /** el guion: 4 cuadros grandes a lo ancho, del mismo tamaño. Con más de 4, flechas junto al rótulo para pasar a los siguientes (y volver); la flecha no elige nada */
 function Guion({ x, imagen, clase }: { x: PropuestaDeVideo; imagen: boolean; clase: ClaseDeImagen | null }) {
-  const celdas = celdasDelGuion(x.planos)
+  const celdas = imagen ? celdasDelGuion(x.planos) : celdasConElGris(celdasDelGuion(x.planos), x.ensayo?.videos)
   const [desde, setDesde] = useState(0)
   const hay = celdas.length
   const hasta = Math.min(desde + CUADROS_A_LO_ANCHO, hay)
@@ -326,7 +336,7 @@ function Guion({ x, imagen, clase }: { x: PropuestaDeVideo; imagen: boolean; cla
             <ol data-guion-grafico className="grid grid-cols-4 gap-2">
               {celdas.slice(desde, hasta).map((c) => (imagen
                 ? <Lamina key={`${c.p.n}-${c.i}`} c={c} nombre={nombreDeLaLamina(clase, c.p.n, x.planos.length)} proporcion={proporcion} />
-                : <Cuadro key={`${c.p.n}-${c.i}`} c={c} />))}
+                : c.gris ? <CuadroGris key={`${c.p.n}-gris`} c={c} /> : <Cuadro key={`${c.p.n}-${c.i}`} c={c} />))}
             </ol>
           </div>
         )
@@ -382,6 +392,18 @@ function Cuadro({ c }: { c: Celda }) {
         <span className="text-rotulo leading-snug text-hueso">{p.texto_en_pantalla ? `«${p.texto_en_pantalla}»` : <span className="text-gris">sin texto</span>}</span>
         <span data-efecto-del-plano className="text-rotulo leading-snug">{p.efectos?.length ? p.efectos.map((e) => <span key={e.id} className="block text-oro">✦ {efectoLegible(e)}</span>) : <span className="text-gris">sin efecto</span>}</span>
       </>}
+    </li>
+  )
+}
+
+/** 29-dic · M16 (C) · la miniatura «Ensayo 3D»: el video gris del plano, mudo y en bucle, del mismo tamaño que la imagen clave que tiene al lado */
+function CuadroGris({ c }: { c: Celda }) {
+  const { p } = c
+  return (
+    <li data-gris={p.n} className="flex min-w-0 flex-col gap-1">
+      <video data-video-gris src={c.gris} autoPlay muted loop playsInline preload="metadata" aria-label={`Ensayo 3D del plano ${p.n}`} className="aspect-[9/16] w-full rounded-control border border-linea bg-carbon object-cover" />
+      <span className="self-start rounded-control bg-grafito px-1.5 text-rotulo text-hueso">Ensayo 3D</span>
+      <span className="text-rotulo text-gris">plano {p.n}</span>
     </li>
   )
 }

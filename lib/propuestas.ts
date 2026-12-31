@@ -52,7 +52,9 @@ export interface PropuestaDeVideo {
   ensayo: EnsayoDeLaPropuesta | null
 }
 /** 01-dic · M16 C2 · lo que la plataforma dice del ensayo 3D de una propuesta (`ensayoDeLaPropuesta`): sin planos o sin aviso legible, no hay ensayo */
-export interface EnsayoDeLaPropuesta { planos: number[]; segundos: number | null; costo_de_lista_usd: number | null; aviso: string }
+export interface EnsayoDeLaPropuesta { planos: number[]; segundos: number | null; costo_de_lista_usd: number | null; aviso: string; /** 29-dic · M16 (C) · boceto aprobado por Emilio 22:11 · el video gris de cada plano, dibujado antes de aprobar; sin videos, no va */ videos?: VideoGrisDelPlano[] }
+/** el video gris de un plano con ensayo: solo dirección web y solo de un plano con ensayo, uno por plano */
+export interface VideoGrisDelPlano { n: number; url: string }
 /** 17-nov · contrato `CONTRATO-CC5-a-CC1-CC6-CC7-propuestas-en-imagen.md` §2: sin `familia`, video (como hasta hoy) */
 export type FamiliaDePropuestas = "video" | "imagen"
 export type ClaseDeImagen = "kit" | "carrusel" | "post_img"
@@ -141,7 +143,10 @@ function leerEnsayo(v: unknown): EnsayoDeLaPropuesta | null {
   const e = obj(v)
   const planos = (Array.isArray(e.planos) ? e.planos : []).filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n > 0)
   const aviso = txt(e.aviso)
-  return planos.length && aviso ? { planos, segundos: noNegativo(e.segundos), costo_de_lista_usd: noNegativo(e.costo_de_lista_usd), aviso } : null
+  if (!planos.length || !aviso) return null
+  const videos = (Array.isArray(e.videos) ? e.videos : []).flatMap((y) => { const o = obj(y), n = num(o.n), u = url(o.url); return n != null && u && planos.includes(n) ? [{ n, url: u }] : [] })
+    .filter((y, k, todos) => todos.findIndex((z) => z.n === y.n) === k)
+  return { planos, segundos: noNegativo(e.segundos), costo_de_lista_usd: noNegativo(e.costo_de_lista_usd), aviso, ...(videos.length ? { videos } : {}) }
 }
 
 function leerPropuesta(v: unknown): PropuestaDeVideo | null {
